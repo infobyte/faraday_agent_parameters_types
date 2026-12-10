@@ -11,6 +11,7 @@ from faraday_agent_parameters_types.utils import deserialize_param, serialize_pa
 from faraday_agent_parameters_types.custom_types import (
     faraday_integer,
     faraday_string,
+    faraday_text,
     faraday_boolean,
     faraday_list,
     faraday_int_range,
@@ -27,6 +28,7 @@ indentify_dict = [
     {"obj": {"type": "integer"}, "class": faraday_integer.FaradayIntegerSchema()},
     {"obj": {"type": "range"}, "class": faraday_int_range.FaradayRangeSchema()},
     {"obj": {"type": "string"}, "class": faraday_string.FaradayStringSchema()},
+    {"obj": {"type": "text"}, "class": faraday_text.FaradayTextSchema()},
     {"obj": {"type": "boolean"}, "class": faraday_boolean.FaradayBooleanSchema()},
     {
         "obj": {"type": "list", "composed": ["integer", "string"]},
@@ -76,7 +78,31 @@ field_dict = [
                 "fields": [{"data": "text_string", "value": "text_string"}],
             },
         },
-        "invalid": [{"Test": 2}, ["test"]],
+        "invalid": [{"Test": 2}, ["test"], "a" * 257],
+    },
+    # TEXT
+    {
+        "obj": {"type": "text"},
+        "class": faraday_text.FaradayTextSchema(),
+        "valid": {
+            "deser": {
+                "fields": [
+                    {"data": "text_string", "value": "text_string"},
+                    {"data": "a" * 257, "value": "a" * 257},  # Longer than a string allows
+                    {"data": "a" * 401, "value": "a" * 401},
+                    {"data": "a" * 1031, "value": "a" * 1031},
+                    {"data": "a" * 8192, "value": "a" * 8192},  # Max length is 8192
+                ],
+            },
+            "ser": {
+                "fields": [
+                    {"data": "text_string", "value": "text_string"},
+                    {"data": "a" * 1031, "value": "a" * 1031},
+                    {"data": "a" * 8192, "value": "a" * 8192},  # Max length is 8192
+                ],
+            },
+        },
+        "invalid": [{"Test": 2}, ["test"], "a" * 8193],
     },
     # BOOL
     {
@@ -377,3 +403,22 @@ def test_OR_invalid():
 def test_invalid_data_type(type):
     with pytest.raises(ValidationError, match="Invalid Data Type"):
         type_validate(type, "test")
+
+
+def test_text_is_drawn_as_string():
+    # The front relies on `base` to pick the input widget
+    text = DATA_TYPE["text"].type()
+    assert text.class_name == "text"
+    assert text.base == "string"
+
+
+def test_string_and_text_length_limits():
+    assert type_validate(DATA_TYPE["string"], "a" * 256) == {}
+    assert type_validate(DATA_TYPE["string"], "a" * 257)
+    assert type_validate(DATA_TYPE["text"], "a" * 8192) == {}
+    assert type_validate(DATA_TYPE["text"], "a" * 8193)
+
+
+def test_text_length_error_message():
+    errors = type_validate(DATA_TYPE["text"], "a" * 8193)
+    assert "Max length 8192. Your text 8193" in str(errors)
