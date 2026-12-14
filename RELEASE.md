@@ -1,3 +1,7 @@
+1.11.0 [Dec 14th, 2026]:
+---
+ * [ADD] Added a new text data type (max 8192 characters) for long text parameters. #59
+
 1.10.0 [Nov 25th, 2026]:
 ---
  * [ADD] Added environment_variables_metadata to the manifests to declare which environment variables are not sensitive. #55
